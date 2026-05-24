@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AgroNews">
+<meta name="theme-color" content="#0d1117">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon.svg">
+<title>AgroNews Monitor</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Sora:wght@300;400;600;700&display=swap');
+:root{
+  --bg:#0d1117; --s1:#161b22; --s2:#1c2128; --br:#30363d;
+  --g:#3fb950;  --y:#d29922;  --r:#f85149;  --b:#58a6ff; --p:#a371f7;
+  --tx:#e6edf3; --tm:#8b949e; --td:#6e7681;
+  --sat: env(safe-area-inset-top,0px);
+  --sab: env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--tx);font-family:'Sora',sans-serif;overflow:hidden}
+a{color:var(--b);text-decoration:none}
+
+/* ── LAYOUT ── */
+.app{display:flex;flex-direction:column;height:100vh;height:100dvh}
+
+/* ── HEADER ── */
+.hdr{
+  padding:calc(var(--sat) + 10px) 16px 10px;
+  background:var(--s1);border-bottom:1px solid var(--br);flex-shrink:0;
+}
+.hdr-row{display:flex;align-items:center;justify-content:space-between}
+.logo{font-size:18px;font-weight:700;letter-spacing:-.5px}
+.logo em{color:var(--g);font-style:normal}
+.hdr-meta{text-align:right;font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--td);line-height:1.8}
+.hdr-meta .live{display:inline-block;width:6px;height:6px;background:var(--g);
+  border-radius:50%;margin-right:4px;animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+.btn-ref{background:none;border:none;color:var(--g);font-size:22px;cursor:pointer;
+  padding:0 0 0 12px;line-height:1;font-family:'IBM Plex Mono',monospace}
+
+/* ── TICKER ── */
+.ticker-wrap{height:34px;background:var(--s2);border-bottom:1px solid var(--br);
+  overflow:hidden;flex-shrink:0;display:flex;align-items:center;position:relative}
+.ticker-inner{white-space:nowrap;animation:marquee 60s linear infinite;display:inline-block;padding-left:100%}
+.ticker-inner:hover,.ticker-inner:active{animation-play-state:paused}
+@keyframes marquee{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+.tick{display:inline-block;margin-right:28px;font-family:'IBM Plex Mono',monospace;font-size:11px}
+.tick-n{color:var(--tm)}
+.tick-p{font-weight:600;margin:0 4px}
+.up{color:var(--g)} .dn{color:var(--r)} .na{color:var(--td)}
+
+/* ── ABAS (topo, scroll horizontal) ── */
+.tabs-wrap{flex-shrink:0;background:var(--s1);border-bottom:1px solid var(--br);
+  overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.tabs-wrap::-webkit-scrollbar{display:none}
+.tabs{display:flex;min-width:max-content;padding:0 8px}
+.tab{padding:10px 14px;font-size:12px;font-weight:600;color:var(--td);cursor:pointer;
+  border-bottom:2px solid transparent;white-space:nowrap;transition:color .15s,border-color .15s;
+  user-select:none}
+.tab.on{border-bottom-color:var(--tc,var(--b));color:var(--tc,var(--b))}
+.tab .badge{font-family:'IBM Plex Mono',monospace;font-size:9px;
+  background:rgba(255,255,255,.07);border-radius:10px;padding:1px 5px;
+  color:var(--td);margin-left:5px;vertical-align:middle}
+.tab.on .badge{color:var(--tc,var(--b))}
+
+/* ── PAINÉIS ── */
+.panels{flex:1;overflow:hidden;position:relative}
+.panel{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;
+  padding:12px 14px;padding-bottom:calc(var(--sab) + 16px);display:none}
+.panel.on{display:block}
+
+/* ── SEÇÃO TITLE ── */
+.sec-title{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:2px;
+  text-transform:uppercase;color:var(--td);margin:14px 0 8px}
+.sec-title:first-child{margin-top:0}
+
+/* ── COTAÇÕES ── */
+.price-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:4px}
+.pc{background:var(--s1);border:1px solid var(--br);border-radius:10px;padding:11px 13px}
+.pc-name{font-size:11px;color:var(--tm);margin-bottom:3px}
+.pc-price{font-family:'IBM Plex Mono',monospace;font-size:15px;font-weight:600}
+.pc-unit{font-size:10px;color:var(--td);font-weight:400}
+.pc-chg{font-family:'IBM Plex Mono',monospace;font-size:11px;margin-top:2px}
+
+/* ── NOTÍCIAS ── */
+.ni{background:var(--s1);border:1px solid var(--br);border-radius:10px;
+  padding:12px 14px;margin-bottom:8px;cursor:pointer;transition:border-color .15s}
+.ni:active{border-color:var(--b)}
+.ni-meta{display:flex;align-items:center;justify-content:space-between;margin-bottom:5px}
+.ni-src{font-family:'IBM Plex Mono',monospace;font-size:10px;letter-spacing:.5px;text-transform:uppercase}
+.ni-age{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--td)}
+.ni-title{font-size:13px;font-weight:600;line-height:1.45;color:var(--tx);margin-bottom:4px}
+.ni-desc{font-size:11.5px;color:var(--tm);line-height:1.5}
+.empty{text-align:center;padding:48px 20px;color:var(--td);
+  font-family:'IBM Plex Mono',monospace;font-size:12px}
+
+/* ── RELATÓRIOS ── */
+.rc{background:var(--s1);border:1px solid var(--br);border-radius:10px;
+  padding:13px 14px;margin-bottom:8px;cursor:pointer;transition:border-color .15s}
+.rc:active{border-color:var(--y)}
+.rc-name{font-weight:600;font-size:13px;margin-bottom:2px}
+.rc-freq{font-family:'IBM Plex Mono',monospace;font-size:10px;color:var(--td);margin-bottom:5px}
+.rc-desc{font-size:11.5px;color:var(--tm);line-height:1.5;margin-bottom:6px}
+.rc-foot{display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.rc-foot span{color:var(--tm)}
+.rc-link{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--b)}
+
+/* ── LOADING ── */
+.spinner{display:inline-block;width:18px;height:18px;border:2px solid var(--br);
+  border-top-color:var(--g);border-radius:50%;animation:spin .7s linear infinite;
+  vertical-align:middle;margin-right:8px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-msg{text-align:center;padding:40px 20px;color:var(--td);
+  font-family:'IBM Plex Mono',monospace;font-size:12px}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:calc(var(--sab)+20px);left:50%;transform:translateX(-50%) translateY(20px);
+  background:var(--s2);border:1px solid var(--br);border-radius:20px;
+  padding:8px 18px;font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--tm);
+  opacity:0;transition:all .3s;pointer-events:none;white-space:nowrap;z-index:99}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- HEADER -->
+  <header class="hdr">
+    <div class="hdr-row">
+      <div class="logo">🌾 Agro<em>&</em>News</div>
+      <div style="display:flex;align-items:center;gap:4px">
+        <div class="hdr-meta" id="hdr-meta">
+          <span class="live"></span>Carregando...<br>
+          <span id="next-lbl">—</span>
+        </div>
+        <button class="btn-ref" id="btn-ref" title="Atualizar">↻</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- TICKER -->
+  <div class="ticker-wrap">
+    <div class="ticker-inner" id="ticker">
+      <span class="tick"><span class="tick-n">Cotações carregando...</span></span>
+    </div>
+  </div>
+
+  <!-- ABAS -->
+  <div class="tabs-wrap"><div class="tabs" id="tabs"></div></div>
+
+  <!-- PAINÉIS -->
+  <div class="panels" id="panels"></div>
+
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ── CONFIGURAÇÃO ────────────────────────────────────────
+const INTERVAL_MS = 60_000;
+
+const FEEDS = {
+  'Cotações':       { icon:'💹', color:'#58a6ff', type:'prices' },
+  'Pol. Nacional':  { icon:'🏛️', color:'#58a6ff', type:'news',
+    sources:[
+      {name:'Ag. Brasil', url:'https://agenciabrasil.ebc.com.br/rss/politica/feed.xml', q:'política brasil governo federal'},
+      {name:'G1',         url:'https://g1.globo.com/rss/g1/politica/',                  q:'política brasil congresso'},
+      {name:'UOL',        url:null,                                                      q:'política nacional brasil'},
+    ]},
+  'Internacional':  { icon:'🌎', color:'#d29922', type:'news',
+    sources:[
+      {name:'Reuters',    url:'https://feeds.reuters.com/reuters/worldNews',         q:'geopolítica mundo 2026'},
+      {name:'BBC Brasil', url:'https://feeds.bbci.co.uk/portuguese/rss.xml',         q:'política internacional 2026'},
+      {name:'CNN Brasil', url:null,                                                   q:'mundo política internacional 2026'},
+    ]},
+  'Grãos & Safras': { icon:'🌾', color:'#3fb950', type:'news',
+    sources:[
+      {name:'Not.Agríc.', url:'https://www.noticiasagricolas.com.br/rss/graos',  q:'safra soja milho brasil 2026'},
+      {name:'Canal Rural',url:'https://www.canalrural.com.br/feed/',             q:'soja milho safra preço brasil'},
+      {name:'AgroLink',   url:'https://www.agrolink.com.br/noticias/rss.aspx',   q:'grãos commodities agro brasil'},
+    ]},
+  'Pecuária & Boi': { icon:'🐂', color:'#f85149', type:'news',
+    sources:[
+      {name:'Scot',       url:'https://www.scotconsultoria.com.br/feed/',  q:'boi gordo cotação arroba brasil'},
+      {name:'BeefPoint',  url:'https://www.beefpoint.com.br/feed/',        q:'boi gordo frigorífico exportação'},
+      {name:'Canal Rural',url:'https://www.canalrural.com.br/feed/',       q:'pecuária boi corte brasil 2026'},
+    ]},
+  'Concorrentes':   { icon:'🌍', color:'#a371f7', type:'news',
+    sources:[
+      {name:'USDA',       url:'https://www.usda.gov/rss/home.xml',              q:'USDA crop production 2026'},
+      {name:'Reuters',    url:'https://feeds.reuters.com/reuters/businessNews', q:'argentina soja milho exportação 2026'},
+      {name:'Sul América',url:null,                                              q:'argentina paraguai safra grãos 2026'},
+    ]},
+  'Relatórios':     { icon:'📊', color:'#d29922', type:'reports' },
+};
+
+const ASSETS = {
+  'CBOT':[
+    {s:'ZS=F',  n:'Soja',       u:'¢/bu'},
+    {s:'ZC=F',  n:'Milho',      u:'¢/bu'},
+    {s:'ZW=F',  n:'Trigo',      u:'¢/bu'},
+    {s:'ZM=F',  n:'Far. Soja',  u:'US$/t'},
+    {s:'ZL=F',  n:'Óleo Soja',  u:'¢/lb'},
+    {s:'GF=F',  n:'Boi Feeder', u:'¢/lb'},
+    {s:'LE=F',  n:'Boi Gordo',  u:'¢/lb'},
+  ],
+  'B3':[
+    {s:'^BVSP',   n:'Ibovespa',   u:'pts'},
+    {s:'AGRO3.SA',n:'BrasilAgro', u:'R$'},
+    {s:'SLCE3.SA',n:'SLC Agríc.', u:'R$'},
+    {s:'JBSS3.SA',n:'JBS',        u:'R$'},
+    {s:'MRFG3.SA',n:'Marfrig',    u:'R$'},
+    {s:'BEEF3.SA',n:'Minerva',    u:'R$'},
+  ],
+  'Câmbio':[
+    {s:'USDBRL=X',n:'Dólar/Real', u:'R$'},
+    {s:'EURBRL=X',n:'Euro/Real',  u:'R$'},
+    {s:'CL=F',    n:'Petróleo',   u:'US$'},
+    {s:'GC=F',    n:'Ouro',       u:'US$'},
+  ],
+};
+
+const REPORTS = [
+  {n:'USDA – WASDE',            f:'Mensal · 2ª sexta-feira', i:'🔴 Altíssimo',  l:'https://www.usda.gov/oce/commodity/wasde/',d:'Balanço global oferta/demanda de grãos, oleaginosas e carnes. Maior referência internacional.'},
+  {n:'USDA – CROP Production',  f:'Mensal',                  i:'🔴 Altíssimo',  l:'https://usda.library.cornell.edu/concern/publications/tm70mv177',d:'Estimativas de produção nos EUA. Alta correlação com CBOT.'},
+  {n:'CONAB – Boletim Safras',  f:'Mensal · out–set',        i:'🔴 Altíssimo',  l:'https://www.conab.gov.br/info-agro/safras',d:'Estimativa brasileira de grãos. Principal referência nacional.'},
+  {n:'CONAB – Boletim Preços',  f:'Semanal',                 i:'🟠 Alto',       l:'https://www.conab.gov.br/info-agro/precos',d:'Preços semanais de grãos e insumos nas praças do Brasil.'},
+  {n:'CEPEA/ESALQ – Notas',     f:'Semanal / Quinzenal',     i:'🟠 Alto',       l:'https://www.cepea.esalq.usp.br/br/opiniao-cepea.aspx',d:'Análises de soja, milho, açúcar, etanol e boi gordo.'},
+  {n:'USDA – Grain World Trade',f:'Mensal',                  i:'🟠 Alto',       l:'https://apps.fas.usda.gov/psdonline/circulars/grain.pdf',d:'Comércio mundial de grãos por país.'},
+  {n:'ABIOVE – Balanço Soja',   f:'Mensal',                  i:'🟠 Alto',       l:'https://abiove.org.br/estatisticas/',d:'Oferta/demanda de soja, óleo e farelo no Brasil.'},
+  {n:'ANEC – Exportações',      f:'Semanal / Mensal',        i:'🟠 Alto',       l:'https://www.anec.com.br/',d:'Exportações de grãos pelos portos brasileiros.'},
+  {n:'StoneX – Mensal',         f:'Mensal',                  i:'🟡 Médio-Alto', l:'https://www.stonex.com/en/financial-services/agricultural-risk-management/',d:'Análise de mercado — trading e hedge.'},
+  {n:'IBGE – PAM / LSPA',       f:'Trimestral / Mensal',     i:'🟡 Médio-Alto', l:'https://www.ibge.gov.br/estatisticas/economicas/agricultura-e-pecuaria.html',d:'Produção agrícola mensal e municipal.'},
+];
+
+// ── DEMOS ────────────────────────────────────────────────
+const DEMO_PRICES = {
+  'CBOT':[
+    {n:'Soja',      u:'¢/bu', p:1023.50,c:-4.25,pct:-0.41},
+    {n:'Milho',     u:'¢/bu', p: 452.75,c: 1.50,pct: 0.33},
+    {n:'Trigo',     u:'¢/bu', p: 548.00,c:-2.00,pct:-0.36},
+    {n:'Far. Soja', u:'US$/t',p: 318.40,c:-1.80,pct:-0.56},
+    {n:'Óleo Soja', u:'¢/lb', p:  46.82,c: 0.12,pct: 0.26},
+    {n:'Boi Feeder',u:'¢/lb', p: 249.15,c: 0.85,pct: 0.34},
+    {n:'Boi Gordo', u:'¢/lb', p: 188.45,c:-0.30,pct:-0.16},
+  ],
+  'B3':[
+    {n:'Ibovespa',  u:'pts',p:128540, c: 312,  pct: 0.24},
+    {n:'BrasilAgro',u:'R$', p:  22.45,c:-0.15, pct:-0.66},
+    {n:'SLC Agríc.',u:'R$', p:  18.90,c: 0.30, pct: 1.61},
+    {n:'JBS',       u:'R$', p:  38.72,c: 0.55, pct: 1.44},
+    {n:'Marfrig',   u:'R$', p:  12.18,c:-0.08, pct:-0.65},
+    {n:'Minerva',   u:'R$', p:   7.63,c: 0.04, pct: 0.53},
+  ],
+  'Câmbio':[
+    {n:'Dólar/Real',u:'R$', p:  5.682,c:-0.021,pct:-0.37},
+    {n:'Euro/Real', u:'R$', p:  6.215,c: 0.008,pct: 0.13},
+    {n:'Petróleo',  u:'US$',p: 78.40, c:-0.60, pct:-0.76},
+    {n:'Ouro',      u:'US$',p:2341.0, c:12.50, pct: 0.54},
+  ],
+};
+
+// ── UTILS ────────────────────────────────────────────────
+const esc = s => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+function fmtPrice(p, u) {
+  if (!p) return '—';
+  if (u==='pts') return p.toLocaleString('pt-BR',{maximumFractionDigits:0});
+  if (p>999) return p.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2});
+  return p.toFixed(2);
+}
+
+function fmtAge(ts) {
+  if (!ts) return '';
+  const d = Date.now()/1000 - ts;
+  if (d<60)    return 'agora';
+  if (d<3600)  return `${Math.floor(d/60)}min`;
+  if (d<86400) return `${Math.floor(d/3600)}h atrás`;
+  const dt = new Date(ts*1000);
+  return `${String(dt.getDate()).padStart(2,'0')}/${String(dt.getMonth()+1).padStart(2,'0')} ${String(dt.getHours()).padStart(2,'0')}:${String(dt.getMinutes()).padStart(2,'0')}`;
+}
+
+function parseTS(s) {
+  if (!s) return 0;
+  // RFC 2822
+  const m = s.match(/(\d{1,2})\s+(\w{3})\s+(\d{4})\s+(\d{2}):(\d{2})/);
+  if (m) {
+    const mo = {Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+    try { return new Date(+m[3],mo[m[2]],+m[1],+m[4],+m[5]).getTime()/1000; } catch{}
+  }
+  // ISO
+  const m2 = s.match(/(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (m2) try { return new Date(s).getTime()/1000; } catch{}
+  return 0;
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ── CORS PROXY ───────────────────────────────────────────
+const PROXIES = [
+  u => `https://api.allorigins.win/raw?url=${encodeURIComponent(u)}`,
+  u => `https://corsproxy.io/?${encodeURIComponent(u)}`,
+];
+
+async function proxiedFetch(url, asJson=false) {
+  for (const p of PROXIES) {
+    try {
+      const r = await fetch(p(url), {signal: AbortSignal.timeout(10000)});
+      if (!r.ok) continue;
+      return asJson ? r.json() : r.text();
+    } catch {}
+  }
+  return null;
+}
+
+// ── RSS PARSER ───────────────────────────────────────────
+function parseRSS(xml) {
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  const items = [...doc.querySelectorAll('item')].slice(0,10);
+  return items.map(el => {
+    const txt = tag => el.querySelector(tag)?.textContent?.trim() || '';
+    return {
+      title:   txt('title').replace(/\s*-\s*[\w\s]+$/, ''), // remove sufixo da fonte (Google News)
+      link:    txt('link'),
+      summary: txt('description').replace(/<[^>]+>/g,'').slice(0,180),
+      ts:      parseTS(txt('pubDate')),
+    };
+  }).filter(i => i.title);
+}
+
+// ── COLETA DE NOTÍCIAS ───────────────────────────────────
+async function fetchCatNews(sources) {
+  const seen = new Set(); const items = [];
+  for (const src of sources) {
+    let batch = [];
+    // RSS direto
+    if (src.url) {
+      const xml = await proxiedFetch(src.url);
+      if (xml) batch = parseRSS(xml).map(i=>({...i,source:src.name}));
+    }
+    // Google News fallback
+    if (!batch.length && src.q) {
+      const gurl = `https://news.google.com/rss/search?q=${encodeURIComponent(src.q)}&hl=pt-BR&gl=BR&ceid=BR:pt-419`;
+      const xml  = await proxiedFetch(gurl);
+      if (xml) batch = parseRSS(xml).map(i=>({...i,source:src.name}));
+    }
+    for (const it of batch) {
+      const k = it.title.toLowerCase().replace(/\W/g,'').slice(0,50);
+      if (!seen.has(k)) { seen.add(k); items.push(it); }
+    }
+  }
+  items.sort((a,b)=>(b.ts||0)-(a.ts||0));
+  return items.slice(0,14);
+}
+
+// ── COLETA DE PREÇOS ─────────────────────────────────────
+async function fetchOnePrice(sym) {
+  const url = `https://query2.finance.yahoo.com/v8/finance/chart/${sym}?interval=1d&range=5d`;
+  const data = await proxiedFetch(url, true);
+  if (!data) return null;
+  try {
+    const meta  = data.chart.result[0].meta;
+    const price = meta.regularMarketPrice;
+    const prev  = meta.chartPreviousClose || meta.previousClose || price;
+    const chg   = price - prev;
+    const pct   = prev ? chg/prev*100 : 0;
+    return {price, c:chg, pct};
+  } catch { return null; }
+}
+
+async function fetchHGBrasil() {
+  const out = {};
+  try {
+    const data = await fetch('https://api.hgbrasil.com/finance?format=json',
+      {signal:AbortSignal.timeout(8000)}).then(r=>r.json());
+    const res = data?.results || {};
+    for (const [code,sym] of [['USD','USDBRL=X'],['EUR','EURBRL=X']]) {
+      const c = res.currencies?.[code];
+      if (c?.buy) out[sym]={price:c.buy,c:0,pct:c.variation||0};
+    }
+    const ibov = res.stocks?.IBOVESPA;
+    if (ibov?.points) out['^BVSP']={price:ibov.points,c:0,pct:ibov.variation||0};
+  } catch {}
+  return out;
+}
+
+async function fetchBrapi(syms) {
+  const out = {};
+  try {
+    const data = await fetch(`https://brapi.dev/api/quote/${syms.join(',')}`,
+      {signal:AbortSignal.timeout(10000)}).then(r=>r.json());
+    for (const q of data?.results||[])
+      out[q.symbol]={price:q.regularMarketPrice,c:q.regularMarketChange,pct:q.regularMarketChangePercent};
+  } catch {}
+  return out;
+}
+
+async function fetchBCB() {
+  for (let d=0; d<4; d++) {
+    const dt = new Date(Date.now()-d*86400000);
+    const s  = `${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}-${dt.getFullYear()}`;
+    try {
+      const url = `https://olinda.bcb.gov.br/olinda/servico/PTAX/versao/v1/odata/CotacaoDolarDia(dataCotacao=@dc)?@dc='${s}'&$format=json&$top=1`;
+      const data = await fetch(url,{signal:AbortSignal.timeout(8000)}).then(r=>r.json());
+      const v = data?.value?.[0]?.cotacaoVenda;
+      if (v) return {'USDBRL=X':{price:v,c:0,pct:0}};
+    } catch {}
+  }
+  return {};
+}
+
+async function fetchAllPrices() {
+  const pool = {};
+  const allSyms = Object.values(ASSETS).flat().map(a=>a.s);
+
+  // Paralelo: Yahoo para todos
+  const yJobs = allSyms.map(async sym => {
+    const q = await fetchOnePrice(sym);
+    if (q?.price) pool[sym] = q;
+  });
+
+  // Paralelo: HG Brasil + Brapi B3
+  const b3bare = ASSETS.B3.map(a=>a.s.replace('.SA',''));
+  const [,,hg,brapi] = await Promise.allSettled([
+    ...yJobs,
+    fetchHGBrasil(),
+    fetchBrapi(b3bare),
+  ]).then(r=>[...r.map(x=>x.value||{})]);
+
+  // Mescla HG Brasil
+  const hgData = await fetchHGBrasil();
+  for (const [sym,val] of Object.entries(hgData))
+    if (val.price && !pool[sym]) pool[sym]=val;
+
+  // Mescla Brapi B3
+  const brapiData = await fetchBrapi(b3bare);
+  for (const a of ASSETS.B3) {
+    const bare = a.s.replace('.SA','');
+    if (brapiData[bare]?.price) pool[a.s]=brapiData[bare];
+  }
+
+  // BCB fallback para dólar
+  if (!pool['USDBRL=X']?.price) {
+    const bcb = await fetchBCB();
+    Object.assign(pool, bcb);
+  }
+
+  // Monta resultado agrupado
+  const result = {};
+  for (const [group,assets] of Object.entries(ASSETS)) {
+    result[group] = assets.map(a => {
+      const q = pool[a.s]||{};
+      return {n:a.n, u:a.u, p:q.price||0, c:q.c||0, pct:q.pct||0};
+    });
+  }
+  return result;
+}
+
+// ── RENDER HTML ──────────────────────────────────────────
+function renderPrices(data) {
+  let html = '';
+  for (const [group, assets] of Object.entries(data)) {
+    html += `<div class="sec-title">${esc(group)}</div><div class="price-grid">`;
+    for (const a of assets) {
+      const ps    = fmtPrice(a.p, a.u);
+      const cls   = a.c>=0?'up':'dn';
+      const arrow = a.c>=0?'▲':'▼';
+      const chgStr = a.p ? `<div class="pc-chg ${cls}">${arrow} ${Math.abs(a.pct).toFixed(2)}%</div>` : '<div class="pc-chg na">—</div>';
+      html += `<div class="pc">
+        <div class="pc-name">${esc(a.n)}</div>
+        <div class="pc-price">${ps} <span class="pc-unit">${esc(a.u)}</span></div>
+        ${chgStr}
+      </div>`;
+    }
+    html += '</div>';
+  }
+  return html || '<div class="empty">Cotações indisponíveis</div>';
+}
+
+function renderNews(items, color) {
+  if (!items?.length) return '<div class="empty">Buscando notícias...</div>';
+  return items.map(it => {
+    const age = fmtAge(it.ts);
+    return `<div class="ni" onclick="${it.link?`window.open('${it.link}','_blank')`:'void(0)'}">
+      <div class="ni-meta">
+        <span class="ni-src" style="color:${color}">${esc(it.source||'')}</span>
+        ${age?`<span class="ni-age">${age}</span>`:''}
+      </div>
+      <div class="ni-title">${esc(it.title)}</div>
+      ${it.summary?`<div class="ni-desc">${esc(it.summary)}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+function renderReports() {
+  return REPORTS.map(r =>
+    `<div class="rc" onclick="window.open('${r.l}','_blank')">
+      <div class="rc-name">${esc(r.n)}</div>
+      <div class="rc-freq">${esc(r.f)}</div>
+      <div class="rc-desc">${esc(r.d)}</div>
+      <div class="rc-foot"><span>${esc(r.i)}</span><span class="rc-link">Acessar ↗</span></div>
+    </div>`
+  ).join('');
+}
+
+function buildTicker(prices) {
+  const parts = [];
+  for (const [,assets] of Object.entries(prices)) {
+    for (const a of assets) {
+      if (!a.p) continue;
+      const cls   = a.c>=0?'up':'dn';
+      const arrow = a.c>=0?'▲':'▼';
+      parts.push(`<span class="tick">
+        <span class="tick-n">${esc(a.n)}</span>
+        <span class="tick-p ${cls}">${fmtPrice(a.p,a.u)} ${esc(a.u)}</span>
+        <span class="${cls}">${arrow}${Math.abs(a.pct).toFixed(1)}%</span>
+      </span>`);
+    }
+  }
+  if (!parts.length) return;
+  const h = parts.join('')+parts.join(''); // duplica para loop
+  document.getElementById('ticker').innerHTML = h;
+}
+
+// ── APP STATE ────────────────────────────────────────────
+let state = {
+  currentTab: 0,
+  tabNames:   Object.keys(FEEDS),
+  news:       {},
+  prices:     DEMO_PRICES,
+  loading:    false,
+  cycle:      0,
+};
+
+// ── BUILD UI ─────────────────────────────────────────────
+function buildUI() {
+  const tabsEl   = document.getElementById('tabs');
+  const panelsEl = document.getElementById('panels');
+  tabsEl.innerHTML = ''; panelsEl.innerHTML = '';
+
+  state.tabNames.forEach((name, i) => {
+    const cfg   = FEEDS[name];
+    const color = cfg.color;
+    // Botão de aba
+    const btn = document.createElement('div');
+    btn.className = 'tab' + (i===0?' on':'');
+    btn.style.setProperty('--tc', color);
+    btn.innerHTML = `${cfg.icon} ${esc(name)}`;
+    btn.addEventListener('click', () => switchTab(i));
+    tabsEl.appendChild(btn);
+    // Painel
+    const panel = document.createElement('div');
+    panel.className = 'panel' + (i===0?' on':'');
+    panel.id = `panel-${i}`;
+    if (cfg.type==='prices')  panel.innerHTML = `<div class="loading-msg"><span class="spinner"></span>Buscando cotações...</div>`;
+    if (cfg.type==='news')    panel.innerHTML = `<div class="loading-msg"><span class="spinner"></span>Buscando notícias...</div>`;
+    if (cfg.type==='reports') panel.innerHTML = renderReports();
+    panelsEl.appendChild(panel);
+  });
+}
+
+function switchTab(idx) {
+  state.currentTab = idx;
+  const name  = state.tabNames[idx];
+  const color = FEEDS[name].color;
+  document.querySelectorAll('.tab').forEach((b,i)=>{
+    b.classList.toggle('on', i===idx);
+    b.style.setProperty('--tc', FEEDS[state.tabNames[i]].color);
+  });
+  document.querySelectorAll('.panel').forEach((p,i)=>p.classList.toggle('on',i===idx));
+  // Scroll aba para ficar visível
+  document.querySelectorAll('.tab')[idx]?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+}
+
+function updatePricePanel(prices) {
+  const panel = document.getElementById(`panel-0`);
+  if (panel) panel.innerHTML = renderPrices(prices);
+  buildTicker(prices);
+}
+
+function updateNewsPanel(catName, items) {
+  const idx = state.tabNames.indexOf(catName);
+  if (idx<0) return;
+  const panel = document.getElementById(`panel-${idx}`);
+  if (!panel) return;
+  const color = FEEDS[catName]?.color || '#8b949e';
+  panel.innerHTML = renderNews(items, color);
+  // Atualiza badge
+  const btn = document.querySelectorAll('.tab')[idx];
+  if (btn) {
+    const existing = btn.querySelector('.badge');
+    if (existing) existing.remove();
+    if (items?.length) {
+      const badge = document.createElement('span');
+      badge.className='badge'; badge.textContent=items.length;
+      btn.appendChild(badge);
+    }
+  }
+}
+
+// ── ATUALIZAÇÃO ──────────────────────────────────────────
+async function refresh() {
+  if (state.loading) return;
+  state.loading = true;
+  document.getElementById('btn-ref').style.opacity='0.4';
+  document.getElementById('next-lbl').textContent = 'atualizando...';
+
+  state.cycle++;
+
+  // Preços e notícias em paralelo
+  const priceJob = fetchAllPrices().then(p => {
+    const hasData = Object.values(p).some(g=>g.some(a=>a.p));
+    state.prices = hasData ? p : DEMO_PRICES;
+    updatePricePanel(state.prices);
+  }).catch(()=>updatePricePanel(DEMO_PRICES));
+
+  const newsJobs = Object.entries(FEEDS)
+    .filter(([,cfg])=>cfg.type==='news')
+    .map(async ([cat,cfg])=>{
+      try {
+        const items = await fetchCatNews(cfg.sources);
+        state.news[cat] = items;
+        updateNewsPanel(cat, items);
+      } catch { updateNewsPanel(cat, []); }
+    });
+
+  await Promise.allSettled([priceJob, ...newsJobs]);
+
+  // Header
+  const now  = new Date();
+  const next = new Date(Date.now()+INTERVAL_MS);
+  const hh   = s=>String(s).padStart(2,'0');
+  document.getElementById('hdr-meta').innerHTML =
+    `<span class="live"></span>${hh(now.getHours())}:${hh(now.getMinutes())}<br>` +
+    `<span id="next-lbl">↻ ${hh(next.getHours())}:${hh(next.getMinutes())}</span>`;
+
+  state.loading = false;
+  document.getElementById('btn-ref').style.opacity='1';
+}
+
+// ── CONTAGEM REGRESSIVA ──────────────────────────────────
+function startCountdown() {
+  let remaining = INTERVAL_MS;
+  const tick = () => {
+    remaining -= 1000;
+    if (remaining<=0) { remaining=INTERVAL_MS; refresh(); }
+    const s = Math.ceil(remaining/1000);
+    const m = Math.floor(s/60), ss=s%60;
+    const el = document.getElementById('next-lbl');
+    if (el && !state.loading)
+      el.textContent = `↻ ${String(m).padStart(2,'0')}:${String(ss).padStart(2,'0')}`;
+    setTimeout(tick,1000);
+  };
+  setTimeout(tick,1000);
+}
+
+// ── SERVICE WORKER ───────────────────────────────────────
+if ('serviceWorker' in navigator)
+  navigator.serviceWorker.register('./sw.js').catch(()=>{});
+
+// ── INIT ─────────────────────────────────────────────────
+document.getElementById('btn-ref').addEventListener('click',()=>{
+  refresh(); showToast('Atualizando...');
+});
+
+buildUI();
+refresh().then(()=>startCountdown());
+</script>
+</body>
+</html>

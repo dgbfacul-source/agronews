@@ -1,0 +1,14 @@
+{
+  "name": "AgroNews Monitor",
+  "short_name": "AgroNews",
+  "description": "Notícias e cotações do agronegócio em tempo real",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
